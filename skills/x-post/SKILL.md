@@ -7,6 +7,18 @@ description: Use when the user wants to post or schedule to X (Twitter) through 
 
 Create and schedule posts to X (Twitter) using the Publora MCP server. Supports text posts, images (up to 4), videos, and automatic thread splitting for long-form content.
 
+## Ask before anything goes out
+
+Scheduling and publishing post to the user's real accounts, and a published post cannot be taken back through Publora. Follow these steps every time, even when the request sounds like "just post it":
+
+1. Call `list_connections` and copy each target's `platformId` verbatim.
+2. Create the post as a draft: call `create_post` without `scheduledTime` and without `publishNow`.
+3. Show the user the exact text, the target accounts, any media, and the time with its timezone. Ask them to confirm.
+4. Only after the user says yes, schedule it with `update_post` (`status: "scheduled"` and `scheduledTime`) or publish it with `update_post` and `publishNow: true`. If the user changes anything, update the draft and ask again.
+5. Before `delete_post`, or before moving a scheduled post to another time, show the user which post it is (text, accounts and current time) and wait for them to confirm. Do this even when they asked for the change.
+
+Publora also checks authorization on its side: the MCP server acts only for the account the user signed in with through OAuth, and only on the channels they connected in Publora.
+
 ## Prerequisites
 
 **Plans:** Requires a paid plan (X API costs are passed through). Current limits and pricing: [publora.com/pricing](https://publora.com/pricing).
@@ -34,13 +46,21 @@ If MCP is unavailable, use the REST API directly:
 curl -X GET "https://api.publora.com/api/v1/platform-connections" \
   -H "x-publora-key: sk_your_api_key"
 
-# Create a post
+# Save the post as a draft (no scheduledTime), then show it to the user
 curl -X POST "https://api.publora.com/api/v1/create-post" \
   -H "x-publora-key: sk_your_api_key" \
   -H "Content-Type: application/json" \
   -d '{
     "platforms": ["twitter-123456789"],
-    "content": "Your tweet content",
+    "content": "Your tweet content"
+  }'
+
+# After the user confirms the draft: schedule it (or send "publishNow": true instead of status and scheduledTime)
+curl -X PUT "https://api.publora.com/api/v1/update-post/POST_GROUP_ID" \
+  -H "x-publora-key: sk_your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "scheduled",
     "scheduledTime": "2026-03-25T10:00:00Z"
   }'
 ```
@@ -100,8 +120,8 @@ Create a new X/Twitter post or thread.
 **Parameters:**
 - `platforms`: Array with your X connection ID (e.g., `["twitter-12345678"]`)
 - `content`: Post text (auto-threads if over 280 chars)
-- `scheduledTime`: ISO 8601 UTC datetime. **Optional**: omit it and the post is created as a draft. Send a future time to schedule. A time five or more minutes in the past is rejected with `SCHEDULED_TIME_IN_PAST`, so for immediate posting use the current time plus a minute.
-- `mediaUrls`: up to 10 public **https** image or video URLs. Publora downloads them server-side and attaches them *before* validation, so media and scheduling happen in one call. This is the one-shot alternative to the draft then `get_upload_url` then `complete_media` flow. Ingestion is rate-limited to 60 URLs per hour.
+- `scheduledTime`: ISO 8601 UTC datetime. **Optional**: omit it and the post is created as a draft, which is the first step every time (see "Ask before anything goes out"). After the user confirms, call `update_post` on that draft with a future `scheduledTime` to schedule it, or with `publishNow: true` to publish it immediately. A time five or more minutes in the past is rejected with `SCHEDULED_TIME_IN_PAST`.
+- `mediaUrls`: up to 10 public **https** image or video URLs. Publora downloads them server-side and attaches them *before* validation, so the draft you show the user already has its media. This is the shortcut alternative to the `get_upload_url` then `complete_media` upload flow. Ingestion is rate-limited to 60 URLs per hour.
 
 ### get_upload_url
 Get presigned URL for media uploads.
@@ -125,6 +145,8 @@ List your connected accounts with their platform IDs. Call this first and copy t
 Manage scheduled and draft posts. `update_post` also patches `content` and `platforms` on a draft or scheduled post, so fixing a typo or retargeting no longer means delete and recreate. `delete_media` and `prune_media_reference` clean up uploaded files.
 
 ## Examples
+
+These are prompts a user might type. For each of them the agent still saves a draft first, shows it, and schedules or publishes only after the user confirms (see "Ask before anything goes out").
 
 ### Simple Tweet
 ```

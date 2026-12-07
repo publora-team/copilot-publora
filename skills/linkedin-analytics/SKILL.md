@@ -7,6 +7,10 @@ description: Analyze LinkedIn performance and manage engagement through Publora.
 
 Track impressions, engagement and follower growth for your LinkedIn posts and profile, and interact with posts through reactions, comments and reshares. Statistics come from the REST API; reactions, comments, reshares and mention lookups are MCP tools.
 
+## Ask before engaging
+
+Reactions, comments and reshares appear publicly under the user's name. Reading statistics needs no confirmation, but before calling `linkedin_create_reaction`, `linkedin_create_comment`, `linkedin_create_reshare`, `linkedin_delete_reaction` or `linkedin_delete_comment`, show the user the post it targets and the exact text or reaction, and wait for them to confirm.
+
 ## Prerequisites
 
 **Plans:** Works on the free Starter plan. Current limits and pricing: [publora.com/pricing](https://publora.com/pricing).

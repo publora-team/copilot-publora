@@ -7,6 +7,18 @@ description: "Use when the user wants to publish or schedule a LinkedIn post thr
 
 Create and schedule LinkedIn posts using the Publora MCP server. Supports text posts, single images, multi-image posts (grid layout), videos, and PDF documents.
 
+## Ask before anything goes out
+
+Scheduling and publishing post to the user's real accounts, and a published post cannot be taken back through Publora. Follow these steps every time, even when the request sounds like "just post it":
+
+1. Call `list_connections` and copy each target's `platformId` verbatim.
+2. Create the post as a draft: call `create_post` without `scheduledTime` and without `publishNow`.
+3. Show the user the exact text, the target accounts, any media, and the time with its timezone. Ask them to confirm.
+4. Only after the user says yes, schedule it with `update_post` (`status: "scheduled"` and `scheduledTime`) or publish it with `update_post` and `publishNow: true`. If the user changes anything, update the draft and ask again.
+5. Before `delete_post`, or before moving a scheduled post to another time, show the user which post it is (text, accounts and current time) and wait for them to confirm. Do this even when they asked for the change.
+
+Publora also checks authorization on its side: the MCP server acts only for the account the user signed in with through OAuth, and only on the channels they connected in Publora.
+
 ## Prerequisites
 
 **Plans:** Works on the free Starter plan. Current limits and pricing: [publora.com/pricing](https://publora.com/pricing).
@@ -31,13 +43,21 @@ If the MCP server is unavailable or returns errors, use the REST API directly:
 curl -X GET "https://api.publora.com/api/v1/platform-connections" \
   -H "x-publora-key: sk_your_api_key"
 
-# Create a post
+# Save the post as a draft (no scheduledTime), then show it to the user
 curl -X POST "https://api.publora.com/api/v1/create-post" \
   -H "x-publora-key: sk_your_api_key" \
   -H "Content-Type: application/json" \
   -d '{
     "platforms": ["linkedin-Tz9W5i6ZYG"],
-    "content": "Your post content here",
+    "content": "Your post content here"
+  }'
+
+# After the user confirms the draft: schedule it (or send "publishNow": true instead of status and scheduledTime)
+curl -X PUT "https://api.publora.com/api/v1/update-post/POST_GROUP_ID" \
+  -H "x-publora-key: sk_your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "scheduled",
     "scheduledTime": "2026-03-25T10:00:00Z"
   }'
 ```
@@ -69,8 +89,8 @@ Create a new LinkedIn post or schedule for later.
 **Parameters:**
 - `platforms`: Array including your LinkedIn connection ID (e.g., `["linkedin-abc123"]`)
 - `content`: Post text (up to 3,000 characters)
-- `scheduledTime`: ISO 8601 UTC datetime. **Optional**: omit it and the post is created as a draft. Send a future time to schedule. A time five or more minutes in the past is rejected with `SCHEDULED_TIME_IN_PAST`, so for immediate posting use the current time plus a minute.
-- `mediaUrls`: up to 10 public **https** image or video URLs. Publora downloads them server-side and attaches them *before* validation, so media and scheduling happen in one call. This is the one-shot alternative to the draft then `get_upload_url` then `complete_media` flow. Ingestion is rate-limited to 60 URLs per hour.
+- `scheduledTime`: ISO 8601 UTC datetime. **Optional**: omit it and the post is created as a draft, which is the first step every time (see "Ask before anything goes out"). After the user confirms, call `update_post` on that draft with a future `scheduledTime` to schedule it, or with `publishNow: true` to publish it immediately. A time five or more minutes in the past is rejected with `SCHEDULED_TIME_IN_PAST`.
+- `mediaUrls`: up to 10 public **https** image or video URLs. Publora downloads them server-side and attaches them *before* validation, so the draft you show the user already has its media. This is the shortcut alternative to the `get_upload_url` then `complete_media` upload flow. Ingestion is rate-limited to 60 URLs per hour.
 
 ### get_upload_url
 Get a presigned URL to upload media.
@@ -122,6 +142,8 @@ Great insights from @{urn:li:person:4986615|Serge Bulaev} at @{urn:li:organizati
 4. **PDF alternative for carousels**: To share multi-page swipeable content, upload a PDF document instead.
 
 ## Examples
+
+These are prompts a user might type. For each of them the agent still saves a draft first, shows it, and schedules or publishes only after the user confirms (see "Ask before anything goes out").
 
 ### Simple Text Post
 ```
